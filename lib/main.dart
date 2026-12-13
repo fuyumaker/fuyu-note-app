@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-const bg = Color(0xFF131118);
-const card = Color(0xFF2B2833);
-const accent = Color(0xFF8458FF);
+const bg = Color(0xFF121317);
+const card = Color(0xFF1C2027);
+const accent = Color(0xFF6FD0F0);
+const onAccent = Color(0xFF0B1A22);
+const textMain = Color(0xFFE4F2F6);
 
 void main() => runApp(const RareOwlApp());
 
@@ -19,7 +21,8 @@ class RareOwlApp extends StatelessWidget {
         brightness: Brightness.dark,
         scaffoldBackgroundColor: bg,
         colorScheme: const ColorScheme.dark(primary: accent),
-        textTheme: GoogleFonts.lexendTextTheme(ThemeData.dark().textTheme),
+        textTheme: GoogleFonts.lexendTextTheme(ThemeData.dark().textTheme)
+            .apply(bodyColor: textMain, displayColor: textMain),
         useMaterial3: true,
       ),
       home: const HomePage(),
@@ -57,13 +60,22 @@ class HomePage extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            const Text('FUYU APP',
-                style: TextStyle(
-                    color: accent, fontSize: 26, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 24),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Image.asset(
+                'assets/logo.png',
+                height: 112,
+                errorBuilder: (context, error, stack) => const Text(
+                  'FUYU APP',
+                  style: TextStyle(
+                      color: accent, fontSize: 26, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
             const Text('Hello, fuyu',
                 style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 28),
+            const SizedBox(height: 24),
             InkWell(
               borderRadius: BorderRadius.circular(16),
               onTap: () => _open(context, 'Jadwal berikutnya'),
@@ -77,16 +89,18 @@ class HomePage extends StatelessWidget {
                       width: 48,
                       height: 48,
                       decoration: BoxDecoration(
-                          color: Colors.white24,
+                          color: onAccent.withOpacity(0.18),
                           borderRadius: BorderRadius.circular(12)),
-                      child: const Icon(Icons.play_arrow_rounded, size: 30),
+                      child: const Icon(Icons.play_arrow_rounded,
+                          size: 30, color: onAccent),
                     ),
                     const SizedBox(width: 14),
                     const Expanded(
                       child: Text('Belum ada jadwal berikutnya',
-                          style: TextStyle(fontWeight: FontWeight.w500)),
+                          style: TextStyle(
+                              fontWeight: FontWeight.w500, color: onAccent)),
                     ),
-                    const Icon(Icons.chevron_right),
+                    const Icon(Icons.chevron_right, color: onAccent),
                   ],
                 ),
               ),
