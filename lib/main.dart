@@ -60,11 +60,10 @@ class HomePage extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            Align(
-              alignment: Alignment.centerLeft,
+            Center(
               child: Image.asset(
                 'assets/logo.png',
-                height: 112,
+                height: 150,
                 errorBuilder: (context, error, stack) => const Text(
                   'FUYU APP',
                   style: TextStyle(
@@ -72,7 +71,7 @@ class HomePage extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
             const Text('Hello, fuyu',
                 style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
             const SizedBox(height: 24),
@@ -151,8 +150,8 @@ class HomePage extends StatelessWidget {
                   style: TextStyle(color: Colors.white70)),
             ),
           ],
-        ),
+        
       ),
     );
   }
-}
+      }
