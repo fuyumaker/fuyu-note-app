@@ -1,4 +1,4 @@
-name: fuyu_note_app
+name: rare_owl_app
 description: Notes, schedule and reminders.
 publish_to: "none"
 version: 0.1.0+1
@@ -13,3 +13,5 @@ dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/logo.png
