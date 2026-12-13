@@ -1,0 +1,144 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+const bg = Color(0xFF131118);
+const card = Color(0xFF2B2833);
+const accent = Color(0xFF8458FF);
+
+void main() => runApp(const RareOwlApp());
+
+class RareOwlApp extends StatelessWidget {
+  const RareOwlApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'The Rare Owl',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: bg,
+        colorScheme: const ColorScheme.dark(primary: accent),
+        textTheme: GoogleFonts.lexendTextTheme(ThemeData.dark().textTheme),
+        useMaterial3: true,
+      ),
+      home: const HomePage(),
+    );
+  }
+}
+
+class MenuItem {
+  final String label;
+  final IconData icon;
+  const MenuItem(this.label, this.icon);
+}
+
+const menus = [
+  MenuItem('Catatan', Icons.sticky_note_2_outlined),
+  MenuItem('Jadwal', Icons.event_note_outlined),
+  MenuItem('Pengingat', Icons.notifications_active_outlined),
+  MenuItem('Kalender', Icons.calendar_month_outlined),
+  MenuItem('Cari & Label', Icons.label_outline),
+  MenuItem('Pengaturan', Icons.settings_outlined),
+];
+
+class HomePage extends StatelessWidget {
+  const HomePage({super.key});
+
+  void _open(BuildContext context, String name) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('$name: segera hadir')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            const Text('The Rare Owl',
+                style: TextStyle(
+                    color: accent, fontSize: 26, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 24),
+            const Text('Hello, fuyu',
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 28),
+            InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => _open(context, 'Jadwal berikutnya'),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                    color: accent, borderRadius: BorderRadius.circular(16)),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                          color: Colors.white24,
+                          borderRadius: BorderRadius.circular(12)),
+                      child: const Icon(Icons.play_arrow_rounded, size: 30),
+                    ),
+                    const SizedBox(width: 14),
+                    const Expanded(
+                      child: Text('Belum ada jadwal berikutnya',
+                          style: TextStyle(fontWeight: FontWeight.w500)),
+                    ),
+                    const Icon(Icons.chevron_right),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 32),
+            const Text('Main Menu', style: TextStyle(fontSize: 16)),
+            const SizedBox(height: 12),
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: 2.2,
+              children: [
+                for (final m in menus)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () => _open(context, m.label),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                          color: card, borderRadius: BorderRadius.circular(16)),
+                      child: Row(
+                        children: [
+                          Icon(m.icon, color: accent),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(m.label,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 14)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 28),
+            const Text('Announcement', style: TextStyle(fontSize: 16)),
+            const SizedBox(height: 12),
+            Container(
+              height: 140,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                  color: card, borderRadius: BorderRadius.circular(16)),
+              child: const Text('Ringkasan hari ini akan muncul di sini.',
+                  style: TextStyle(color: Colors.white70)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
