@@ -13,7 +13,7 @@ class RareOwlApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'The Rare Owl',
+      title: 'FUYU APP',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         brightness: Brightness.dark,
@@ -57,7 +57,7 @@ class HomePage extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            const Text('The Rare Owl',
+            const Text('FUYU APP',
                 style: TextStyle(
                     color: accent, fontSize: 26, fontWeight: FontWeight.w700)),
             const SizedBox(height: 24),
