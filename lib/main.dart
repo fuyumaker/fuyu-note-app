@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-const bg = Color(0xFF121317);
-const card = Color(0xFF1C2027);
-const accent = Color(0xFF6FD0F0);
-const onAccent = Color(0xFF0B1A22);
-const textMain = Color(0xFFE4F2F6);
+import 'notes_data.dart';
+import 'notes_screen.dart';
+import 'theme.dart';
 
-void main() => runApp(const RareOwlApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await noteStore.load();
+  runApp(const RareOwlApp());
+}
 
 class RareOwlApp extends StatelessWidget {
   const RareOwlApp({super.key});
@@ -49,6 +51,12 @@ class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
   void _open(BuildContext context, String name) {
+    if (name == 'Catatan') {
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const NotesScreen()),
+      );
+      return;
+    }
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text('$name: segera hadir')));
   }
@@ -88,7 +96,7 @@ class HomePage extends StatelessWidget {
                       width: 48,
                       height: 48,
                       decoration: BoxDecoration(
-                          color: onAccent.withOpacity(0.18),
+                          color: const Color(0x2E0B1A22),
                           borderRadius: BorderRadius.circular(12)),
                       child: const Icon(Icons.play_arrow_rounded,
                           size: 30, color: onAccent),
