@@ -70,6 +70,9 @@ class NotesScreen extends StatefulWidget {
 class _NotesScreenState extends State<NotesScreen> {
   final _search = TextEditingController();
   String _filter = 'Semua';
+  final Set<String> _selected = {};
+
+  bool get _selecting => _selected.isNotEmpty;
 
   @override
   void dispose() {
@@ -77,137 +80,229 @@ class _NotesScreenState extends State<NotesScreen> {
     super.dispose();
   }
 
+  void _showUndo(List<String> ids, String message) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        action: SnackBarAction(
+          label: 'Urungkan',
+          textColor: accent,
+          onPressed: () => noteStore.restore(ids),
+        ),
+      ),
+    );
+  }
+
   Future<void> _openEditor([Note? note]) async {
     final trashedId = await Navigator.of(context).push<String>(
       MaterialPageRoute(builder: (_) => NoteEditorScreen(note: note)),
     );
     if (trashedId != null && mounted) {
-      final messenger = ScaffoldMessenger.of(context);
-      messenger.clearSnackBars();
-      messenger.showSnackBar(
-        SnackBar(
-          content: const Text('Dipindah ke sampah'),
-          behavior: SnackBarBehavior.floating,
-          action: SnackBarAction(
-            label: 'Urungkan',
-            textColor: accent,
-            onPressed: () => noteStore.restore([trashedId]),
-          ),
-        ),
-      );
+      _showUndo([trashedId], 'Dipindah ke sampah');
     }
+  }
+
+  void _toggle(String id) {
+    setState(() {
+      if (!_selected.remove(id)) _selected.add(id);
+    });
+  }
+
+  void _selectAll(List<Note> visible) {
+    final ids = visible.map((n) => n.id).toSet();
+    setState(() {
+      if (_selected.containsAll(ids)) {
+        _selected.clear();
+      } else {
+        _selected
+          ..clear()
+          ..addAll(ids);
+      }
+    });
+  }
+
+  Future<void> _trashSelected() async {
+    final ids = _selected.toList();
+    setState(() => _selected.clear());
+    await noteStore.moveToTrash(ids);
+    if (mounted) _showUndo(ids, '${ids.length} catatan dipindah ke sampah');
+  }
+
+  Widget _normalHeader(int trashCount) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 16, 0),
+      child: Row(
+        children: [
+          IconButton(
+            onPressed: () => Navigator.of(context).pop(),
+            icon: const Icon(Icons.arrow_back),
+          ),
+          const Expanded(
+            child: Text(
+              'Catatan',
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w500),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Sampah',
+            style: IconButton.styleFrom(backgroundColor: card),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const TrashScreen()),
+            ),
+            icon: Badge(
+              isLabelVisible: trashCount > 0,
+              label: Text('$trashCount'),
+              backgroundColor: accent,
+              textColor: onAccent,
+              child: const Icon(Icons.delete_outline),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _selectionHeader(List<Note> visible) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 16, 0),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Batalkan pilihan',
+            onPressed: () => setState(() => _selected.clear()),
+            icon: const Icon(Icons.close),
+          ),
+          Expanded(
+            child: Text(
+              '${_selected.length} dipilih',
+              style:
+                  const TextStyle(fontSize: 20, fontWeight: FontWeight.w500),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Pilih semua',
+            style: IconButton.styleFrom(
+                backgroundColor: card, foregroundColor: accent),
+            onPressed: () => _selectAll(visible),
+            icon: const Icon(Icons.checklist),
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            tooltip: 'Pindahkan ke sampah',
+            style: IconButton.styleFrom(
+                backgroundColor: accent, foregroundColor: onAccent),
+            onPressed: _trashSelected,
+            icon: const Icon(Icons.delete_outline),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _openEditor(),
-        backgroundColor: accent,
-        foregroundColor: onAccent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        child: const Icon(Icons.add),
-      ),
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: noteStore,
-          builder: (context, _) {
-            final query = _search.text.trim().toLowerCase();
-            final notes = noteStore.active.where((n) {
-              if (_filter != 'Semua' && n.label != _filter) return false;
-              if (query.isEmpty) return true;
-              return n.title.toLowerCase().contains(query) ||
-                  n.body.toLowerCase().contains(query);
-            }).toList();
-            final trashCount = noteStore.trashed.length;
+    return PopScope(
+      canPop: !_selecting,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) setState(() => _selected.clear());
+      },
+      child: Scaffold(
+        floatingActionButton: _selecting
+            ? null
+            : FloatingActionButton(
+                onPressed: () => _openEditor(),
+                backgroundColor: accent,
+                foregroundColor: onAccent,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16)),
+                child: const Icon(Icons.add),
+              ),
+        body: SafeArea(
+          child: ListenableBuilder(
+            listenable: noteStore,
+            builder: (context, _) {
+              final query = _search.text.trim().toLowerCase();
+              final notes = noteStore.active.where((n) {
+                if (_filter != 'Semua' && n.label != _filter) return false;
+                if (query.isEmpty) return true;
+                return n.title.toLowerCase().contains(query) ||
+                    n.body.toLowerCase().contains(query);
+              }).toList();
+              final trashCount = noteStore.trashed.length;
 
-            return Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 8, 16, 0),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.arrow_back),
-                      ),
-                      const Expanded(
-                        child: Text(
-                          'Catatan',
-                          style: TextStyle(
-                              fontSize: 22, fontWeight: FontWeight.w500),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Sampah',
-                        style: IconButton.styleFrom(backgroundColor: card),
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                              builder: (_) => const TrashScreen()),
-                        ),
-                        icon: Badge(
-                          isLabelVisible: trashCount > 0,
-                          label: Text('$trashCount'),
-                          backgroundColor: accent,
-                          textColor: onAccent,
-                          child: const Icon(Icons.delete_outline),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                  child: TextField(
-                    controller: _search,
-                    onChanged: (_) => setState(() {}),
-                    cursorColor: accent,
-                    decoration: InputDecoration(
-                      hintText: 'Cari catatan',
-                      prefixIcon: const Icon(Icons.search, color: accent),
-                      filled: true,
-                      fillColor: card,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
-                  child: Row(
-                    children: [
-                      for (final l in ['Semua', ...noteLabels]) ...[
-                        _Pill(
-                          text: l,
-                          selected: _filter == l,
-                          onTap: () => setState(() => _filter = l),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: notes.isEmpty
-                      ? const Center(
-                          child: Text('Belum ada catatan.',
-                              style: TextStyle(color: textMuted)),
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 96),
-                          itemCount: notes.length,
-                          itemBuilder: (context, i) => _NoteCard(
-                            note: notes[i],
-                            onTap: () => _openEditor(notes[i]),
+              return Column(
+                children: [
+                  _selecting
+                      ? _selectionHeader(notes)
+                      : _normalHeader(trashCount),
+                  if (!_selecting) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                      child: TextField(
+                        controller: _search,
+                        onChanged: (_) => setState(() {}),
+                        cursorColor: accent,
+                        decoration: InputDecoration(
+                          hintText: 'Cari catatan',
+                          prefixIcon: const Icon(Icons.search, color: accent),
+                          filled: true,
+                          fillColor: card,
+                          contentPadding:
+                              const EdgeInsets.symmetric(vertical: 12),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
                           ),
                         ),
-                ),
-              ],
-            );
-          },
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
+                      child: Row(
+                        children: [
+                          for (final l in ['Semua', ...noteLabels]) ...[
+                            _Pill(
+                              text: l,
+                              selected: _filter == l,
+                              onTap: () => setState(() => _filter = l),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ] else
+                    const SizedBox(height: 16),
+                  Expanded(
+                    child: notes.isEmpty
+                        ? const Center(
+                            child: Text('Belum ada catatan.',
+                                style: TextStyle(color: textMuted)),
+                          )
+                        : ListView.builder(
+                            padding: const EdgeInsets.fromLTRB(20, 4, 20, 96),
+                            itemCount: notes.length,
+                            itemBuilder: (context, i) {
+                              final n = notes[i];
+                              return _NoteCard(
+                                note: n,
+                                selecting: _selecting,
+                                selected: _selected.contains(n.id),
+                                onTap: () => _selecting
+                                    ? _toggle(n.id)
+                                    : _openEditor(n),
+                                onLongPress: () => _toggle(n.id),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -216,65 +311,112 @@ class _NotesScreenState extends State<NotesScreen> {
 
 class _NoteCard extends StatelessWidget {
   final Note note;
+  final bool selecting;
+  final bool selected;
   final VoidCallback onTap;
-  const _NoteCard({required this.note, required this.onTap});
+  final VoidCallback onLongPress;
+  const _NoteCard({
+    required this.note,
+    required this.selecting,
+    required this.selected,
+    required this.onTap,
+    required this.onLongPress,
+  });
 
   @override
   Widget build(BuildContext context) {
     final c = noteColors[note.color];
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Material(
-          color: c.tint,
-          child: InkWell(
-            onTap: onTap,
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(width: 4, color: c.color),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            note.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 15, fontWeight: FontWeight.w500),
-                          ),
-                          if (note.body.isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              note.body,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  fontSize: 13, color: textMuted),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: selected ? accent : Colors.transparent,
+            width: 2,
+          ),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: Material(
+            color: c.tint,
+            child: InkWell(
+              onTap: onTap,
+              onLongPress: onLongPress,
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(width: 4, color: c.color),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          children: [
+                            if (selecting) ...[
+                              Container(
+                                width: 22,
+                                height: 22,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: selected ? accent : Colors.transparent,
+                                  border: Border.all(
+                                    color: selected ? accent : textFaint,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                child: selected
+                                    ? const Icon(Icons.check,
+                                        size: 15, color: onAccent)
+                                    : null,
+                              ),
+                              const SizedBox(width: 12),
+                            ],
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    note.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w500),
+                                  ),
+                                  if (note.body.isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      note.body,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontSize: 13, color: textMuted),
+                                    ),
+                                  ],
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(note.label,
+                                          style: TextStyle(
+                                              fontSize: 12, color: c.color)),
+                                      Text(formatDate(note.updatedAt),
+                                          style: const TextStyle(
+                                              fontSize: 12,
+                                              color: textFaint)),
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
-                          const SizedBox(height: 8),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(note.label,
-                                  style: TextStyle(
-                                      fontSize: 12, color: c.color)),
-                              Text(formatDate(note.updatedAt),
-                                  style: const TextStyle(
-                                      fontSize: 12, color: textFaint)),
-                            ],
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
