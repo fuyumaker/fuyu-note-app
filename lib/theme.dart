@@ -10,6 +10,13 @@ const textFaint = Color(0x8CE4F2F6);
 const danger = Color(0xFFFF9B9B);
 const menuBg = Color(0xFF232932);
 
+const moneyIn = Color(0xFF6FE0C5);
+const moneyOut = Color(0xFFFF9B9B);
+const moneyInTint = Color(0xFF16282A);
+const moneyOutTint = Color(0xFF2A1F24);
+const moveTint = Color(0xFF172630);
+const accentDark = Color(0xFF46B3D8);
+
 class NoteColor {
   final String name;
   final Color color;

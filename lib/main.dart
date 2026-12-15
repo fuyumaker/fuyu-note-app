@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'finance_data.dart';
+import 'finance_screens.dart';
 import 'notes_data.dart';
 import 'notes_screen.dart';
 import 'theme.dart';
@@ -8,6 +10,7 @@ import 'theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await noteStore.load();
+  await financeStore.load();
   runApp(const RareOwlApp());
 }
 
@@ -41,9 +44,7 @@ class MenuItem {
 const menus = [
   MenuItem('Catatan', Icons.sticky_note_2_outlined),
   MenuItem('Jadwal', Icons.event_note_outlined),
-  MenuItem('Pengingat', Icons.notifications_active_outlined),
   MenuItem('Kalender', Icons.calendar_month_outlined),
-  MenuItem('Cari & Label', Icons.label_outline),
   MenuItem('Pengaturan', Icons.settings_outlined),
 ];
 
@@ -145,6 +146,15 @@ class HomePage extends StatelessWidget {
                     ),
                   ),
               ],
+            ),
+            const SizedBox(height: 22),
+            BalanceCard(
+              onOpenSaldo: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const SaldoScreen()),
+              ),
+              onOpenHistory: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const HistoryScreen()),
+              ),
             ),
             const SizedBox(height: 28),
             const Text('Announcement', style: TextStyle(fontSize: 16)),
