@@ -5,12 +5,15 @@ import 'finance_data.dart';
 import 'finance_screens.dart';
 import 'notes_data.dart';
 import 'notes_screen.dart';
+import 'schedule_data.dart';
+import 'schedule_screen.dart';
 import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await noteStore.load();
   await financeStore.load();
+  await scheduleStore.load();
   runApp(const RareOwlApp());
 }
 
@@ -58,6 +61,12 @@ class HomePage extends StatelessWidget {
       );
       return;
     }
+    if (name == 'Jadwal' || name == 'Jadwal berikutnya') {
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const ScheduleScreen()),
+      );
+      return;
+    }
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text('$name: segera hadir')));
   }
@@ -84,34 +93,61 @@ class HomePage extends StatelessWidget {
             const Text('Hello, fuyu',
                 style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
             const SizedBox(height: 24),
-            InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () => _open(context, 'Jadwal berikutnya'),
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                    color: accent, borderRadius: BorderRadius.circular(16)),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                          color: const Color(0x2E0B1A22),
-                          borderRadius: BorderRadius.circular(12)),
-                      child: const Icon(Icons.play_arrow_rounded,
-                          size: 30, color: onAccent),
+            ListenableBuilder(
+              listenable: scheduleStore,
+              builder: (context, _) {
+                final next = scheduleStore.next;
+                return InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => _open(context, 'Jadwal berikutnya'),
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                        color: accent, borderRadius: BorderRadius.circular(16)),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                              color: const Color(0x2E0B1A22),
+                              borderRadius: BorderRadius.circular(12)),
+                          child: const Icon(Icons.play_arrow_rounded,
+                              size: 30, color: onAccent),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: next == null
+                              ? const Text('Belum ada jadwal berikutnya',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w500,
+                                      color: onAccent))
+                              : Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Jadwal berikutnya · ${relativeFuture(next.at)}',
+                                      style: const TextStyle(
+                                          fontSize: 12, color: onAccent),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${next.title} · ${timeText(next.at)}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w500,
+                                          color: onAccent),
+                                    ),
+                                  ],
+                                ),
+                        ),
+                        const Icon(Icons.chevron_right, color: onAccent),
+                      ],
                     ),
-                    const SizedBox(width: 14),
-                    const Expanded(
-                      child: Text('Belum ada jadwal berikutnya',
-                          style: TextStyle(
-                              fontWeight: FontWeight.w500, color: onAccent)),
-                    ),
-                    const Icon(Icons.chevron_right, color: onAccent),
-                  ],
-                ),
-              ),
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 32),
             const Text('Main Menu', style: TextStyle(fontSize: 16)),
