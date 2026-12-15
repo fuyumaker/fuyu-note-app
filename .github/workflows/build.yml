@@ -19,10 +19,86 @@ jobs:
           channel: stable
       - name: Generate Android folder
         run: flutter create --platforms=android --project-name rare_owl_app .
-      - name: Set app name and internet permission
+      - name: Configure Android (name, permissions, notifications)
         run: |
-          sed -i 's/android:label="[^"]*"/android:label="FUYU APP"/' android/app/src/main/AndroidManifest.xml
-          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' android/app/src/main/AndroidManifest.xml
+          python3 - <<'PYEOF'
+          import pathlib, re
+
+          # --- AndroidManifest.xml ---
+          m = pathlib.Path('android/app/src/main/AndroidManifest.xml')
+          s = m.read_text()
+          s = re.sub(r'android:label="[^"]*"', 'android:label="FUYU APP"', s, count=1)
+          perms = (
+              '    <uses-permission android:name="android.permission.INTERNET"/>\n'
+              '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n'
+              '    <uses-permission android:name="android.permission.VIBRATE"/>\n'
+              '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n'
+              '    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>\n'
+              '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>\n'
+          )
+          if '<application' not in s or '</application>' not in s:
+              raise SystemExit('Manifest tidak punya tag application')
+          s = s.replace('<application', perms + '    <application', 1)
+          receivers = (
+              '        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />\n'
+              '        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">\n'
+              '            <intent-filter>\n'
+              '                <action android:name="android.intent.action.BOOT_COMPLETED"/>\n'
+              '                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>\n'
+              '                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>\n'
+              '                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>\n'
+              '            </intent-filter>\n'
+              '        </receiver>\n'
+          )
+          s = s.replace('</application>', receivers + '    </application>', 1)
+          m.write_text(s)
+
+          # --- Gradle: core library desugaring ---
+          kts = pathlib.Path('android/app/build.gradle.kts')
+          groovy = pathlib.Path('android/app/build.gradle')
+          if kts.exists():
+              g = kts.read_text()
+              if 'isCoreLibraryDesugaringEnabled' not in g:
+                  g2 = re.sub(r'(compileOptions\s*\{)', r'\1\n        isCoreLibraryDesugaringEnabled = true', g, count=1)
+                  if g2 == g:
+                      raise SystemExit('compileOptions tidak ditemukan di build.gradle.kts')
+                  g = g2
+              g += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+              kts.write_text(g)
+          elif groovy.exists():
+              g = groovy.read_text()
+              g2 = re.sub(r'(compileOptions\s*\{)', r'\1\n        coreLibraryDesugaringEnabled true', g, count=1)
+              if g2 == g:
+                  raise SystemExit('compileOptions tidak ditemukan di build.gradle')
+              g2 += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
+              groovy.write_text(g2)
+          else:
+              raise SystemExit('File build.gradle app tidak ditemukan')
+
+          # --- Ikon notifikasi (salju) ---
+          res = pathlib.Path('android/app/src/main/res')
+          (res / 'drawable').mkdir(parents=True, exist_ok=True)
+          (res / 'raw').mkdir(parents=True, exist_ok=True)
+          (res / 'drawable' / 'ic_notif.xml').write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+              '    android:width="24dp" android:height="24dp"\n'
+              '    android:viewportWidth="24" android:viewportHeight="24">\n'
+              '  <path android:fillColor="#FFFFFF" android:pathData="M11,1h2v22h-2z"/>\n'
+              '  <group android:pivotX="12" android:pivotY="12" android:rotation="60">\n'
+              '    <path android:fillColor="#FFFFFF" android:pathData="M11,1h2v22h-2z"/>\n'
+              '  </group>\n'
+              '  <group android:pivotX="12" android:pivotY="12" android:rotation="120">\n'
+              '    <path android:fillColor="#FFFFFF" android:pathData="M11,1h2v22h-2z"/>\n'
+              '  </group>\n'
+              '</vector>\n'
+          )
+          (res / 'raw' / 'keep.xml').write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/ic_notif" />\n'
+          )
+          print('Konfigurasi Android selesai')
+          PYEOF
       - name: Set up fixed signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
