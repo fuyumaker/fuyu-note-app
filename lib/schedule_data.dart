@@ -127,6 +127,9 @@ DateTime _advance(DateTime d, Repeat r) => r == Repeat.daily
     ? DateTime(d.year, d.month, d.day + 1, d.hour, d.minute)
     : DateTime(d.year, d.month, d.day + 7, d.hour, d.minute);
 
+/// Kemunculan berikutnya dari jadwal berulang.
+DateTime advanceOccurrence(DateTime d, Repeat r) => _advance(d, r);
+
 class ScheduleStore extends ChangeNotifier {
   static const _key = 'schedules_v1';
   final List<ScheduleItem> _all = [];

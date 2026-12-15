@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'notification_service.dart';
 import 'schedule_data.dart';
 import 'theme.dart';
 
@@ -461,6 +462,7 @@ class _ScheduleSheetState extends State<_ScheduleSheet> {
   late Repeat _repeat;
   late int _remind;
   String? _error;
+  String? _testMsg;
 
   @override
   void initState() {
@@ -493,6 +495,15 @@ class _ScheduleSheetState extends State<_ScheduleSheet> {
   Future<void> _pickTime() async {
     final t = await showTimePicker(context: context, initialTime: _time);
     if (t != null) setState(() => _time = t);
+  }
+
+  Future<void> _test() async {
+    final title = _title.text.trim().isEmpty ? 'Jadwal baru' : _title.text.trim();
+    final ok = await NotificationService.showTest(title);
+    if (!mounted) return;
+    setState(() => _testMsg = ok
+        ? 'Notifikasi contoh dikirim. Cek bagian atas layar dan bilah notifikasi.'
+        : 'Notifikasi belum diizinkan. Buka Pengaturan HP > Aplikasi > FUYU APP > Notifikasi, lalu aktifkan.');
   }
 
   void _save() {
@@ -656,6 +667,15 @@ class _ScheduleSheetState extends State<_ScheduleSheet> {
                       _remind == m, () => setState(() => _remind = m)),
               ],
             ),
+            const SizedBox(height: 4),
+            TextButton.icon(
+              onPressed: _test,
+              icon: const Icon(Icons.notifications_active_outlined, size: 18),
+              label: const Text('Coba notifikasi sekarang'),
+            ),
+            if (_testMsg != null)
+              Text(_testMsg!,
+                  style: const TextStyle(fontSize: 12, color: textMuted)),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 10),
