@@ -78,9 +78,11 @@ class BalanceCard extends StatelessWidget {
         final hide = financeStore.hidden;
         return ClipRRect(
           borderRadius: BorderRadius.circular(20),
-          child: Container(
+          child: Material(
             color: accent,
-            child: Stack(
+            child: InkWell(
+              onTap: onOpenSaldo,
+              child: Stack(
               children: [
                 const Positioned(
                   right: -18,
@@ -97,13 +99,10 @@ class BalanceCard extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            InkWell(
-                              onTap: onOpenSaldo,
-                              child: const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 4),
-                                child: Text('Total Saldo',
-                                    style: TextStyle(fontSize: 15)),
-                              ),
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 4),
+                              child: Text('Total Saldo',
+                                  style: TextStyle(fontSize: 15)),
                             ),
                             const SizedBox(width: 8),
                             IconButton(
@@ -147,15 +146,12 @@ class BalanceCard extends StatelessWidget {
                               ),
                           ],
                         ),
-                        InkWell(
-                          onTap: onOpenSaldo,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            child: _amountText(
-                              money(financeStore.mainBalance),
-                              rpSize: 18,
-                              size: 32,
-                            ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: _amountText(
+                            money(financeStore.mainBalance),
+                            rpSize: 18,
+                            size: 32,
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -222,6 +218,7 @@ class BalanceCard extends StatelessWidget {
                   ),
                 ),
               ],
+              ),
             ),
           ),
         );
