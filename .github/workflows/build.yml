@@ -99,6 +99,167 @@ jobs:
           )
           print('Konfigurasi Android selesai')
           PYEOF
+      - name: Install pembaca notifikasi (kode Android)
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib, re, glob
+
+          mains = glob.glob('android/app/src/main/kotlin/**/MainActivity.kt', recursive=True)
+          if not mains:
+              raise SystemExit('MainActivity.kt tidak ditemukan')
+          main_path = pathlib.Path(mains[0])
+          pkg = re.search(r'^package\s+([\w.]+)', main_path.read_text(), re.M).group(1)
+          folder = main_path.parent
+
+          listener = '''package __PKG__
+
+          import android.app.Notification
+          import android.content.Context
+          import android.service.notification.NotificationListenerService
+          import android.service.notification.StatusBarNotification
+          import org.json.JSONArray
+          import org.json.JSONObject
+
+          class FuyuNotificationListener : NotificationListenerService() {
+
+              override fun onNotificationPosted(sbn: StatusBarNotification?) {
+                  try {
+                      if (sbn == null) return
+                      if (sbn.packageName !in ALLOWED_PACKAGES) return
+                      val notification = sbn.notification ?: return
+                      if ((notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
+
+                      val extras = notification.extras
+                      val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
+                      val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
+                      val big = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString() ?: ""
+                      if (title.isEmpty() && text.isEmpty() && big.isEmpty()) return
+
+                      val prefs = applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                      synchronized(LOCK) {
+                          val arr = JSONArray(prefs.getString(KEY_QUEUE, "[]") ?: "[]")
+                          // Lewati bila sama persis dengan salah satu dari 5 notifikasi terakhir dalam 60 detik
+                          var i = arr.length() - 1
+                          var checked = 0
+                          while (i >= 0 && checked < 5) {
+                              val o = arr.getJSONObject(i)
+                              if (o.optString("title") == title &&
+                                  o.optString("text") == text &&
+                                  o.optString("big") == big &&
+                                  Math.abs(sbn.postTime - o.optLong("time")) < 60000L) {
+                                  return
+                              }
+                              i--
+                              checked++
+                          }
+                          val obj = JSONObject()
+                          obj.put("pkg", sbn.packageName)
+                          obj.put("title", title)
+                          obj.put("text", text)
+                          obj.put("big", big)
+                          obj.put("key", sbn.key ?: "")
+                          obj.put("time", sbn.postTime)
+                          arr.put(obj)
+
+                          val trimmed = JSONArray()
+                          val start = if (arr.length() > 200) arr.length() - 200 else 0
+                          for (j in start until arr.length()) trimmed.put(arr.get(j))
+                          prefs.edit().putString(KEY_QUEUE, trimmed.toString()).apply()
+                      }
+                  } catch (e: Exception) {
+                      // abaikan: jangan sampai layanan berhenti
+                  }
+              }
+
+              companion object {
+                  const val PREFS = "fuyu_listener"
+                  const val KEY_QUEUE = "queue"
+                  val LOCK = Any()
+                  val ALLOWED_PACKAGES = setOf("id.co.bankbkemobile.digitalbank")
+              }
+          }
+          '''.replace('__PKG__', pkg)
+
+          mainact = '''package __PKG__
+
+          import android.content.ComponentName
+          import android.content.Intent
+          import android.net.Uri
+          import android.provider.Settings
+          import io.flutter.embedding.android.FlutterActivity
+          import io.flutter.embedding.engine.FlutterEngine
+          import io.flutter.plugin.common.MethodChannel
+
+          class MainActivity : FlutterActivity() {
+
+              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+                  super.configureFlutterEngine(flutterEngine)
+                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fuyu/notif")
+                      .setMethodCallHandler { call, result ->
+                          when (call.method) {
+                              "isEnabled" -> result.success(isListenerEnabled())
+                              "openSettings" -> {
+                                  startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                                  result.success(true)
+                              }
+                              "openAppInfo" -> {
+                                  val intent = Intent(
+                                      Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                      Uri.parse("package:" + packageName)
+                                  )
+                                  startActivity(intent)
+                                  result.success(true)
+                              }
+                              "drain" -> result.success(drainQueue())
+                              else -> result.notImplemented()
+                          }
+                      }
+              }
+
+              private fun isListenerEnabled(): Boolean {
+                  val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
+                      ?: return false
+                  for (entry in flat.split(":")) {
+                      val cn = ComponentName.unflattenFromString(entry)
+                      if (cn != null && cn.packageName == packageName) return true
+                  }
+                  return false
+              }
+
+              private fun drainQueue(): String {
+                  val prefs = getSharedPreferences(FuyuNotificationListener.PREFS, MODE_PRIVATE)
+                  val value = synchronized(FuyuNotificationListener.LOCK) {
+                      val s = prefs.getString(FuyuNotificationListener.KEY_QUEUE, "[]") ?: "[]"
+                      prefs.edit().putString(FuyuNotificationListener.KEY_QUEUE, "[]").apply()
+                      s
+                  }
+                  return value
+              }
+          }
+          '''.replace('__PKG__', pkg)
+
+          import textwrap
+          (folder / 'FuyuNotificationListener.kt').write_text(textwrap.dedent(listener))
+          main_path.write_text(textwrap.dedent(mainact))
+
+          # Daftarkan layanan di manifest
+          m = pathlib.Path('android/app/src/main/AndroidManifest.xml')
+          t = m.read_text()
+          service = (
+              '        <service android:name="' + pkg + '.FuyuNotificationListener"\n'
+              '            android:label="FUYU APP"\n'
+              '            android:exported="true"\n'
+              '            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">\n'
+              '            <intent-filter>\n'
+              '                <action android:name="android.service.notification.NotificationListenerService"/>\n'
+              '            </intent-filter>\n'
+              '        </service>\n'
+          )
+          if 'FuyuNotificationListener' not in t:
+              t = t.replace('</application>', service + '    </application>', 1)
+              m.write_text(t)
+          print('Pembaca notifikasi terpasang, package:', pkg)
+          PYEOF
       - name: Set up fixed signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
