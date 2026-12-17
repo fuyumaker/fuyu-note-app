@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'finance_data.dart';
 import 'notes_screen.dart' show confirmDialog;
+import 'notif_screen.dart';
 import 'theme.dart';
 
 String money(int n) => financeStore.hidden ? '••••••' : formatRupiah(n);
@@ -381,9 +382,21 @@ class SaldoScreen extends StatelessWidget {
                       onPressed: () => Navigator.of(context).pop(),
                       icon: const Icon(Icons.arrow_back),
                     ),
-                    const Text('Saldo',
-                        style: TextStyle(
-                            fontSize: 22, fontWeight: FontWeight.w500)),
+                    const Expanded(
+                      child: Text('Saldo',
+                          style: TextStyle(
+                              fontSize: 22, fontWeight: FontWeight.w500)),
+                    ),
+                    IconButton(
+                      tooltip: 'Pembaca notifikasi bank',
+                      style: IconButton.styleFrom(backgroundColor: card),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                            builder: (_) => const NotifScreen()),
+                      ),
+                      icon: const Icon(Icons.account_balance_outlined,
+                          color: accent),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
