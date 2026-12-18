@@ -62,6 +62,17 @@ class Txn {
   final String category;
   final DateTime date;
 
+  /// Tercatat otomatis dari notifikasi bank.
+  final bool auto;
+  final String source;
+
+  /// Teks notifikasi asli (hanya untuk transaksi otomatis).
+  final String raw;
+  final bool edited;
+
+  /// false = transaksi otomatis yang belum diperiksa.
+  final bool seen;
+
   const Txn({
     required this.id,
     required this.type,
@@ -69,7 +80,34 @@ class Txn {
     required this.title,
     required this.category,
     required this.date,
+    this.auto = false,
+    this.source = '',
+    this.raw = '',
+    this.edited = false,
+    this.seen = true,
   });
+
+  Txn copyWith({
+    TxType? type,
+    int? amount,
+    String? title,
+    String? category,
+    bool? edited,
+    bool? seen,
+  }) =>
+      Txn(
+        id: id,
+        type: type ?? this.type,
+        amount: amount ?? this.amount,
+        title: title ?? this.title,
+        category: category ?? this.category,
+        date: date,
+        auto: auto,
+        source: source,
+        raw: raw,
+        edited: edited ?? this.edited,
+        seen: seen ?? this.seen,
+      );
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -78,6 +116,11 @@ class Txn {
         'title': title,
         'category': category,
         'date': date.millisecondsSinceEpoch,
+        'auto': auto,
+        'source': source,
+        'raw': raw,
+        'edited': edited,
+        'seen': seen,
       };
 
   factory Txn.fromJson(Map<String, dynamic> j) => Txn(
@@ -87,6 +130,11 @@ class Txn {
         title: j['title'] as String,
         category: j['category'] as String,
         date: DateTime.fromMillisecondsSinceEpoch(j['date'] as int),
+        auto: (j['auto'] as bool?) ?? false,
+        source: (j['source'] as String?) ?? '',
+        raw: (j['raw'] as String?) ?? '',
+        edited: (j['edited'] as bool?) ?? false,
+        seen: (j['seen'] as bool?) ?? true,
       );
 }
 
@@ -155,6 +203,26 @@ class FinanceStore extends ChangeNotifier {
 
   Future<void> add(Txn t) async {
     _all.add(t);
+    notifyListeners();
+    await _save();
+  }
+
+  int get unseenAuto => _all.where((x) => x.auto && !x.seen).length;
+
+  Future<void> update(Txn t) async {
+    final i = _all.indexWhere((x) => x.id == t.id);
+    if (i < 0) return;
+    _all[i] = t;
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> markAllSeen() async {
+    for (var i = 0; i < _all.length; i++) {
+      if (_all[i].auto && !_all[i].seen) {
+        _all[i] = _all[i].copyWith(seen: true);
+      }
+    }
     notifyListeners();
     await _save();
   }

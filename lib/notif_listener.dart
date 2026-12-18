@@ -1,8 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'finance_data.dart';
 
 const seaBankPackage = 'id.co.bankbkemobile.digitalbank';
 
@@ -42,6 +46,16 @@ final RegExp _transferInPattern = RegExp(
   caseSensitive: false,
 );
 
+final RegExp _vaPattern = RegExp(
+  r'pembayaran virtual account sebesar\s+(?:Rp\.?\s*)?([\d.,]+)\s+kepada\s+(.+?)\s+pada\s',
+  caseSensitive: false,
+);
+
+final RegExp _danaMasukPattern = RegExp(
+  r'menerima dana sebesar\s+(?:Rp\.?\s*)?([\d.,]+)\s+dari\s+(.+?)\s+pada\s',
+  caseSensitive: false,
+);
+
 final RegExp _warningPattern = RegExp(
   r'\s*Jika kamu tidak melakukan ini[^.]*\.?',
   caseSensitive: false,
@@ -74,6 +88,30 @@ ParsedTxn? parseSeaBank(String title, String text) {
         isIncome: false,
         amount: amount,
         title: 'Transfer keluar',
+      );
+    }
+  }
+
+  final va = _vaPattern.firstMatch(body);
+  if (va != null) {
+    final amount = _parseAmount(va.group(1)!);
+    if (amount != null) {
+      return ParsedTxn(
+        isIncome: false,
+        amount: amount,
+        title: 'Virtual account · ${va.group(2)!.trim()}',
+      );
+    }
+  }
+
+  final dana = _danaMasukPattern.firstMatch(body);
+  if (dana != null) {
+    final amount = _parseAmount(dana.group(1)!);
+    if (amount != null) {
+      return ParsedTxn(
+        isIncome: true,
+        amount: amount,
+        title: 'Dana masuk · ${dana.group(2)!.trim()}',
       );
     }
   }
@@ -213,18 +251,48 @@ class NotifLog extends ChangeNotifier {
     }
   }
 
-  /// Mengambil notifikasi baru dari layanan Android.
+  bool _pulling = false;
+
+  /// Mengambil notifikasi baru dari layanan Android, lalu mencatat
+  /// yang dikenali sebagai transaksi otomatis.
   Future<void> pull() async {
-    final fresh = await NotifBridge.drain();
-    if (fresh.isEmpty) return;
-    final known = items.map((x) => x.uid).toSet();
-    final added = fresh.where((x) => !known.contains(x.uid)).toList()
-      ..sort((a, b) => b.time.compareTo(a.time));
-    if (added.isEmpty) return;
-    items.insertAll(0, added);
-    if (items.length > _max) items.removeRange(_max, items.length);
-    notifyListeners();
-    await _save();
+    if (_pulling) return;
+    _pulling = true;
+    try {
+      final fresh = await NotifBridge.drain();
+      if (fresh.isEmpty) return;
+      final known = items.map((x) => x.uid).toSet();
+      final added = fresh.where((x) => !known.contains(x.uid)).toList()
+        ..sort((a, b) => b.time.compareTo(a.time));
+      if (added.isEmpty) return;
+      items.insertAll(0, added);
+      if (items.length > _max) items.removeRange(_max, items.length);
+      notifyListeners();
+      await _save();
+      // dari yang terlama ke terbaru
+      for (final n in added.reversed) {
+        await _importAsTransaction(n);
+      }
+    } finally {
+      _pulling = false;
+    }
+  }
+
+  Future<void> _importAsTransaction(CapturedNotif n) async {
+    final p = n.parsed;
+    if (p == null) return;
+    await financeStore.add(Txn(
+      id: financeStore.newId(),
+      type: p.isIncome ? TxType.income : TxType.expense,
+      amount: p.amount,
+      title: p.title,
+      category: p.isIncome ? '' : 'Lainnya',
+      date: n.time,
+      auto: true,
+      source: 'SeaBank',
+      raw: n.fullText,
+      seen: false,
+    ));
   }
 
   Future<void> clear() async {
@@ -235,3 +303,23 @@ class NotifLog extends ChangeNotifier {
 }
 
 final notifLog = NotifLog();
+
+/// Menjalankan pengambilan notifikasi di seluruh aplikasi
+/// (saat dibuka, saat kembali ke aplikasi, dan berkala).
+class NotifImporter with WidgetsBindingObserver {
+  NotifImporter._();
+  static final NotifImporter _instance = NotifImporter._();
+  static Timer? _timer;
+
+  static void start() {
+    WidgetsBinding.instance.addObserver(_instance);
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 10), (_) => notifLog.pull());
+    notifLog.load().then((_) => notifLog.pull());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) notifLog.pull();
+  }
+}

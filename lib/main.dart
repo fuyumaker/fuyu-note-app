@@ -5,6 +5,7 @@ import 'finance_data.dart';
 import 'finance_screens.dart';
 import 'notes_data.dart';
 import 'notes_screen.dart';
+import 'notif_listener.dart';
 import 'notification_service.dart';
 import 'schedule_data.dart';
 import 'schedule_screen.dart';
@@ -16,6 +17,7 @@ Future<void> main() async {
   await financeStore.load();
   await scheduleStore.load();
   await NotificationService.init();
+  NotifImporter.start();
   runApp(const RareOwlApp());
 }
 

@@ -152,8 +152,12 @@ class _NotifScreenState extends State<NotifScreen>
               style:
                   const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
           const SizedBox(height: 2),
-          Text(n.cleanText, style: const TextStyle(fontSize: 13)),
-          if (n.cleanBig.isNotEmpty && n.cleanBig != n.cleanText) ...[
+          Text(
+              n.cleanText.isNotEmpty ? n.cleanText : n.cleanBig,
+              style: const TextStyle(fontSize: 13)),
+          if (n.cleanText.isNotEmpty &&
+              n.cleanBig.isNotEmpty &&
+              n.cleanBig != n.cleanText) ...[
             const SizedBox(height: 6),
             Text('Teks lengkap: ${n.cleanBig}',
                 style: const TextStyle(fontSize: 11, color: textFaint)),

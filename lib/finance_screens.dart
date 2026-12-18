@@ -234,6 +234,22 @@ class TxnTile extends StatelessWidget {
   final Txn txn;
   const TxnTile({super.key, required this.txn});
 
+  void _open(BuildContext context) {
+    if (!txn.seen) financeStore.update(txn.copyWith(seen: true));
+    showTxnEditSheet(context, txn);
+  }
+
+  Widget _pill(String text, Color fg, Color bgColor) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(text, style: TextStyle(fontSize: 11, color: fg)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isIncome = txn.type == TxType.income;
@@ -256,57 +272,122 @@ class TxnTile extends StatelessWidget {
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
       decoration: BoxDecoration(
         color: card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: txn.seen ? Colors.transparent : accent,
+          width: 1.5,
+        ),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: isMove ? null : () => _open(context),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: tint,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icon, color: color, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 14)),
+                      const SizedBox(height: 2),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 2,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text('$sub · ${formatTxnDate(txn.date)}',
+                              style: const TextStyle(
+                                  fontSize: 12, color: textFaint)),
+                          if (txn.auto)
+                            _pill('${txn.source} · otomatis', accent, moveTint),
+                          if (txn.edited)
+                            _pill('Diedit', textMuted, menuBg),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                Text(
+                  financeStore.hidden
+                      ? '${sign}Rp ••••'
+                      : '${sign}Rp ${formatRupiah(txn.amount)}',
+                  style: TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w500, color: color),
+                ),
+                IconButton(
+                  tooltip: 'Hapus transaksi',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () async {
+                    final ok = await confirmDialog(
+                      context,
+                      title: 'Hapus transaksi?',
+                      message: 'Saldo akan dihitung ulang tanpa transaksi ini.',
+                      okLabel: 'Hapus',
+                    );
+                    if (ok) await financeStore.remove(txn.id);
+                  },
+                  icon: const Icon(Icons.delete_outline,
+                      size: 18, color: textFaint),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _UnseenBanner extends StatelessWidget {
+  final int count;
+  final String actionLabel;
+  final VoidCallback onTap;
+  const _UnseenBanner({
+    required this.count,
+    required this.actionLabel,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+      decoration: BoxDecoration(
+        color: moveTint,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: tint,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: color, size: 20),
-          ),
-          const SizedBox(width: 12),
+          const Icon(Icons.auto_awesome, size: 20, color: accent),
+          const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 14)),
-                const SizedBox(height: 2),
-                Text('$sub · ${formatTxnDate(txn.date)}',
-                    style: const TextStyle(fontSize: 12, color: textFaint)),
-              ],
+            child: Text(
+              '$count transaksi otomatis baru. Periksa nominalnya.',
+              style: const TextStyle(fontSize: 13),
             ),
           ),
-          Text(
-            financeStore.hidden
-                ? '${sign}Rp ••••'
-                : '${sign}Rp ${formatRupiah(txn.amount)}',
-            style: TextStyle(
-                fontSize: 14, fontWeight: FontWeight.w500, color: color),
-          ),
-          IconButton(
-            tooltip: 'Hapus transaksi',
-            visualDensity: VisualDensity.compact,
-            onPressed: () async {
-              final ok = await confirmDialog(
-                context,
-                title: 'Hapus transaksi?',
-                message: 'Saldo akan dihitung ulang tanpa transaksi ini.',
-                okLabel: 'Hapus',
-              );
-              if (ok) await financeStore.remove(txn.id);
-            },
-            icon: const Icon(Icons.delete_outline, size: 18, color: textFaint),
+          TextButton(
+            onPressed: onTap,
+            child: Text(actionLabel),
           ),
         ],
       ),
@@ -402,6 +483,14 @@ class SaldoScreen extends StatelessWidget {
                 const SizedBox(height: 8),
                 const BalanceCard(),
                 const SizedBox(height: 18),
+                if (financeStore.unseenAuto > 0) ...[
+                  _UnseenBanner(
+                    count: financeStore.unseenAuto,
+                    actionLabel: 'Periksa',
+                    onTap: () => _openHistory(context),
+                  ),
+                  const SizedBox(height: 14),
+                ],
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
@@ -680,6 +769,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     ],
                   ),
                 ),
+                if (financeStore.unseenAuto > 0)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                    child: _UnseenBanner(
+                      count: financeStore.unseenAuto,
+                      actionLabel: 'Tandai dicek',
+                      onTap: financeStore.markAllSeen,
+                    ),
+                  ),
                 Expanded(
                   child: items.isEmpty
                       ? const Center(
@@ -1328,6 +1426,274 @@ class _MoveSheetState extends State<_MoveSheet> {
                     style:
                         TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+/* ------------------------------ FORM EDIT TRANSAKSI ------------------------------ */
+
+Future<void> showTxnEditSheet(BuildContext context, Txn txn) =>
+    _showSheet(context, _EditTxnSheet(txn: txn));
+
+class _EditTxnSheet extends StatefulWidget {
+  final Txn txn;
+  const _EditTxnSheet({required this.txn});
+
+  @override
+  State<_EditTxnSheet> createState() => _EditTxnSheetState();
+}
+
+class _EditTxnSheetState extends State<_EditTxnSheet> {
+  late final TextEditingController _amount;
+  late final TextEditingController _title;
+  late bool _isIncome;
+  late String _category;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final t = widget.txn;
+    _amount = TextEditingController(text: formatRupiah(t.amount));
+    _title = TextEditingController(text: t.title);
+    _isIncome = t.type == TxType.income;
+    _category = t.category.isEmpty ? 'Lainnya' : t.category;
+  }
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _title.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final t = widget.txn;
+    final a = parseAmount(_amount.text);
+    final title = _title.text.trim();
+    if (a <= 0) {
+      setState(() => _error = 'Isi nominal dulu');
+      return;
+    }
+    if (title.isEmpty) {
+      setState(() => _error = 'Isi keterangan dulu');
+      return;
+    }
+    final newType = _isIncome ? TxType.income : TxType.expense;
+    final newCat = _isIncome ? '' : _category;
+    final changed = a != t.amount ||
+        newType != t.type ||
+        title != t.title ||
+        newCat != t.category;
+
+    financeStore.update(t.copyWith(
+      type: newType,
+      amount: a,
+      title: title,
+      category: newCat,
+      edited: t.edited || changed,
+      seen: true,
+    ));
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.of(context).pop();
+    _snack(messenger, 'Perubahan disimpan, saldo dihitung ulang');
+  }
+
+  Future<void> _delete() async {
+    final ok = await confirmDialog(
+      context,
+      title: 'Hapus transaksi?',
+      message: 'Saldo akan dihitung ulang tanpa transaksi ini.',
+      okLabel: 'Hapus',
+    );
+    if (!ok || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.of(context).pop();
+    await financeStore.remove(widget.txn.id);
+    _snack(messenger, 'Transaksi dihapus');
+  }
+
+  Widget _typeButton(String label, bool income) {
+    final on = _isIncome == income;
+    final Color activeColor = income ? moneyIn : moneyOut;
+    return Expanded(
+      child: Material(
+        color: on ? activeColor : bg,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => setState(() {
+            _isIncome = income;
+            _error = null;
+          }),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Center(
+              child: Text(label,
+                  style: TextStyle(
+                      fontSize: 14, color: on ? onAccent : textMain)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.txn;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('Edit transaksi',
+                      style:
+                          TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            if (t.auto && t.raw.isNotEmpty) ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.account_balance_outlined,
+                            size: 14, color: accent),
+                        const SizedBox(width: 6),
+                        Text('Terbaca otomatis dari notifikasi ${t.source}',
+                            style: const TextStyle(
+                                fontSize: 12, color: accent)),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(t.raw,
+                        style: const TextStyle(
+                            fontSize: 13, color: textMuted, height: 1.45)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            const Text('Jenis',
+                style: TextStyle(fontSize: 12, color: textMuted)),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                _typeButton('Pemasukan', true),
+                const SizedBox(width: 8),
+                _typeButton('Pengeluaran', false),
+              ],
+            ),
+            const SizedBox(height: 12),
+            const Text('Nominal',
+                style: TextStyle(fontSize: 12, color: textMuted)),
+            const SizedBox(height: 6),
+            _AmountField(
+              controller: _amount,
+              onChanged: (_) => setState(() => _error = null),
+            ),
+            const SizedBox(height: 12),
+            if (!_isIncome) ...[
+              const Text('Kategori',
+                  style: TextStyle(fontSize: 12, color: textMuted)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final c in expenseCategories)
+                    _Choice(
+                      text: c.name,
+                      icon: c.icon,
+                      selected: _category == c.name,
+                      onTap: () => setState(() => _category = c.name),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
+            const Text('Keterangan',
+                style: TextStyle(fontSize: 12, color: textMuted)),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _title,
+              onChanged: (_) => setState(() => _error = null),
+              cursorColor: accent,
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: bg,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text('Waktu: ${formatTxnDate(t.date)}',
+                style: const TextStyle(fontSize: 12, color: textFaint)),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(_error!,
+                    style: const TextStyle(fontSize: 13, color: danger)),
+              ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: danger,
+                    side: const BorderSide(color: danger),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 18, vertical: 14),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: _delete,
+                  child: const Text('Hapus'),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: accent,
+                      foregroundColor: onAccent,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14)),
+                    ),
+                    onPressed: _save,
+                    child: const Text('Simpan',
+                        style: TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.w500)),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
