@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'finance_data.dart';
 import 'finance_screens.dart';
+import 'history_drawer.dart';
 import 'notes_data.dart';
 import 'notes_screen.dart';
 import 'notif_listener.dart';
@@ -78,7 +79,8 @@ class HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
+      body: HistoryDrawerHost(
+        child: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
@@ -209,6 +211,7 @@ class HomePage extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }
