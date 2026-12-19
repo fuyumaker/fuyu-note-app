@@ -87,6 +87,8 @@ class _NotesScreenState extends State<NotesScreen> {
       SnackBar(
         content: Text(message),
         behavior: SnackBarBehavior.floating,
+        persist: false,
+        duration: const Duration(seconds: 4),
         action: SnackBarAction(
           label: 'Urungkan',
           textColor: accent,

@@ -15,6 +15,8 @@ void _snack(ScaffoldMessengerState messenger, String text,
     SnackBar(
       content: Text(text),
       behavior: SnackBarBehavior.floating,
+      persist: false,
+      duration: const Duration(seconds: 4),
       action: actionLabel == null
           ? null
           : SnackBarAction(

@@ -37,6 +37,13 @@ class RareOwlApp extends StatelessWidget {
         textTheme: GoogleFonts.lexendTextTheme(ThemeData.dark().textTheme)
             .apply(bodyColor: textMain, displayColor: textMain),
         useMaterial3: true,
+        snackBarTheme: SnackBarThemeData(
+          backgroundColor: menuBg,
+          contentTextStyle: const TextStyle(color: textMain, fontSize: 14),
+          actionTextColor: accent,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
       ),
       home: const HomePage(),
     );
