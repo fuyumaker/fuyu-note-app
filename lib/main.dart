@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'finance_data.dart';
 import 'finance_screens.dart';
 import 'history_drawer.dart';
+import 'intro_screen.dart';
 import 'notes_data.dart';
 import 'notes_screen.dart';
 import 'notif_listener.dart';
@@ -45,7 +46,7 @@ class RareOwlApp extends StatelessWidget {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
       ),
-      home: const HomePage(),
+      home: const IntroGate(child: HomePage()),
     );
   }
 }
@@ -92,13 +93,20 @@ class HomePage extends StatelessWidget {
           padding: const EdgeInsets.all(20),
           children: [
             Center(
-              child: Image.asset(
-                'assets/logo.png',
-                height: 150,
-                errorBuilder: (context, error, stack) => const Text(
-                  'FUYU APP',
-                  style: TextStyle(
-                      color: accent, fontSize: 26, fontWeight: FontWeight.w700),
+              child: ValueListenableBuilder<bool>(
+                valueListenable: introFinished,
+                builder: (context, done, child) =>
+                    Opacity(opacity: done ? 1.0 : 0.0, child: child),
+                child: Image.asset(
+                  'assets/logo.png',
+                  height: 150,
+                  errorBuilder: (context, error, stack) => const Text(
+                    'FUYU APP',
+                    style: TextStyle(
+                        color: accent,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w700),
+                  ),
                 ),
               ),
             ),
