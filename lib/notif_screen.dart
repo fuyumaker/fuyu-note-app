@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'finance_data.dart' show formatRupiah, formatTxnDate;
+import 'finance_data.dart' show financeStore, formatRupiah, formatTxnDate;
 import 'notif_listener.dart';
 import 'theme.dart';
 
@@ -181,6 +181,33 @@ class _NotifScreenState extends State<NotifScreen>
               ),
             ),
           ),
+          if (p != null) ...[
+            const SizedBox(height: 8),
+            if (financeStore.hasAuto(n.time, n.fullText))
+              const Row(
+                children: [
+                  Icon(Icons.check_circle_outline, size: 16, color: moneyIn),
+                  SizedBox(width: 6),
+                  Text('Sudah tercatat di saldo',
+                      style: TextStyle(fontSize: 12, color: textMuted)),
+                ],
+              )
+            else
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: accent,
+                  foregroundColor: onAccent,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: () => notifLog.recordNow(n),
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('Catat sekarang',
+                    style: TextStyle(fontSize: 13)),
+              ),
+          ],
         ],
       ),
     );
@@ -191,7 +218,7 @@ class _NotifScreenState extends State<NotifScreen>
     return Scaffold(
       body: SafeArea(
         child: ListenableBuilder(
-          listenable: notifLog,
+          listenable: Listenable.merge([notifLog, financeStore]),
           builder: (context, _) {
             final items = notifLog.items;
             return ListView(

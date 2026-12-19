@@ -209,6 +209,12 @@ class FinanceStore extends ChangeNotifier {
 
   int get unseenAuto => _all.where((x) => x.auto && !x.seen).length;
 
+  /// Apakah transaksi otomatis dari notifikasi ini sudah tercatat.
+  bool hasAuto(DateTime date, String raw) => _all.any((x) =>
+      x.auto &&
+      x.raw == raw &&
+      x.date.millisecondsSinceEpoch == date.millisecondsSinceEpoch);
+
   Future<void> update(Txn t) async {
     final i = _all.indexWhere((x) => x.id == t.id);
     if (i < 0) return;

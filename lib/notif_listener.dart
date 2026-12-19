@@ -37,7 +37,7 @@ final RegExp _qrisPattern = RegExp(
 );
 
 final RegExp _transferOutPattern = RegExp(
-  r'transfer real-time senilai\s+(?:Rp\.?\s*)?([\d.,]+)',
+  r'melakukan transfer(?: real-time)? senilai\s+(?:Rp\.?\s*)?([\d.,]+)(?:\s+kepada\s+(.+?)\s+pada\s)?',
   caseSensitive: false,
 );
 
@@ -84,10 +84,13 @@ ParsedTxn? parseSeaBank(String title, String text) {
   if (out != null) {
     final amount = _parseAmount(out.group(1)!);
     if (amount != null) {
+      final to = out.group(2)?.trim();
       return ParsedTxn(
         isIncome: false,
         amount: amount,
-        title: 'Transfer keluar',
+        title: (to == null || to.isEmpty)
+            ? 'Transfer keluar'
+            : 'Transfer keluar · $to',
       );
     }
   }
@@ -278,9 +281,18 @@ class NotifLog extends ChangeNotifier {
     }
   }
 
+  /// Mencatat satu notifikasi secara manual (bila belum tercatat).
+  Future<bool> recordNow(CapturedNotif n) async {
+    if (n.parsed == null) return false;
+    if (financeStore.hasAuto(n.time, n.fullText)) return false;
+    await _importAsTransaction(n);
+    return true;
+  }
+
   Future<void> _importAsTransaction(CapturedNotif n) async {
     final p = n.parsed;
     if (p == null) return;
+    if (financeStore.hasAuto(n.time, n.fullText)) return;
     await financeStore.add(Txn(
       id: financeStore.newId(),
       type: p.isIncome ? TxType.income : TxType.expense,
