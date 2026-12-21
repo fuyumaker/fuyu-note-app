@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'finance_data.dart';
 import 'finance_screens.dart';
+import 'frost_background.dart';
 import 'history_drawer.dart';
 import 'intro_screen.dart';
 import 'notes_data.dart';
@@ -88,7 +89,10 @@ class HomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: HistoryDrawerHost(
-        child: SafeArea(
+        child: Stack(
+          children: [
+            const Positioned.fill(child: FrostBackground(strength: 0.85)),
+            SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
@@ -227,6 +231,8 @@ class HomePage extends StatelessWidget {
           ],
         ),
       ),
+          ],
+        ),
       ),
     );
   }
