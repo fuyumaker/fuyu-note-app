@@ -133,7 +133,33 @@ jobs:
                       val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
                       val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
                       val big = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString() ?: ""
-                      if (title.isEmpty() && text.isEmpty() && big.isEmpty()) return
+                      val lines = StringBuilder()
+                      try {
+                          val tl = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+                          if (tl != null) {
+                              for (l in tl) {
+                                  if (l != null) lines.append(l).append("\\n")
+                              }
+                          }
+                          @Suppress("DEPRECATION")
+                          val ms = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+                          if (ms != null) {
+                              for (m in ms) {
+                                  if (m is android.os.Bundle) {
+                                      val mt = m.getCharSequence("text")
+                                      if (mt != null) lines.append(mt).append("\\n")
+                                  }
+                              }
+                          }
+                      } catch (e: Exception) {
+                      }
+                      val msgs = lines.toString().trim()
+                      if (sbn.packageName == DISCORD) {
+                          // Hanya pesan Auto Harvest yang disimpan; obrolan Discord lain diabaikan.
+                          val all = title + "\\n" + text + "\\n" + big + "\\n" + msgs
+                          if (!all.contains("Auto Harvest Webhook", ignoreCase = true)) return
+                      }
+                      if (title.isEmpty() && text.isEmpty() && big.isEmpty() && msgs.isEmpty()) return
 
                       val prefs = applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                       synchronized(LOCK) {
@@ -146,6 +172,7 @@ jobs:
                               if (o.optString("title") == title &&
                                   o.optString("text") == text &&
                                   o.optString("big") == big &&
+                                  o.optString("msgs") == msgs &&
                                   Math.abs(sbn.postTime - o.optLong("time")) < 60000L) {
                                   return
                               }
@@ -157,6 +184,7 @@ jobs:
                           obj.put("title", title)
                           obj.put("text", text)
                           obj.put("big", big)
+                          obj.put("msgs", msgs)
                           obj.put("key", sbn.key ?: "")
                           obj.put("time", sbn.postTime)
                           arr.put(obj)
@@ -175,7 +203,8 @@ jobs:
                   const val PREFS = "fuyu_listener"
                   const val KEY_QUEUE = "queue"
                   val LOCK = Any()
-                  val ALLOWED_PACKAGES = setOf("id.co.bankbkemobile.digitalbank")
+                  const val DISCORD = "com.discord"
+                  val ALLOWED_PACKAGES = setOf("id.co.bankbkemobile.digitalbank", DISCORD)
               }
           }
           '''.replace('__PKG__', pkg)
@@ -273,7 +302,16 @@ jobs:
             echo "android.injected.signing.key.password=$KEYSTORE_PASSWORD"
           } >> android/gradle.properties
       - run: flutter pub get
-      - run: flutter build apk --release
+      - name: Build APK (otomatis coba ulang bila unduhan gagal)
+        run: |
+          for i in 1 2 3; do
+            if flutter build apk --release; then
+              exit 0
+            fi
+            echo "Percobaan $i gagal. Menunggu 60 detik sebelum mencoba lagi..."
+            sleep 60
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: fuyu-app-apk
