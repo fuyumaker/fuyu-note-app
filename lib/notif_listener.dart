@@ -7,8 +7,10 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'finance_data.dart';
+import 'harvest_data.dart';
 
 const seaBankPackage = 'id.co.bankbkemobile.digitalbank';
+const discordPackage = 'com.discord';
 
 /// Hasil pembacaan satu notifikasi menjadi transaksi.
 class ParsedTxn {
@@ -140,6 +142,7 @@ class CapturedNotif {
   final String big;
   final String key;
   final DateTime time;
+  final String msgs;
 
   const CapturedNotif({
     required this.pkg,
@@ -148,6 +151,7 @@ class CapturedNotif {
     required this.big,
     required this.key,
     required this.time,
+    this.msgs = '',
   });
 
   String get cleanText => cleanNotifText(text);
@@ -165,6 +169,7 @@ class CapturedNotif {
         'big': big,
         'key': key,
         'time': time.millisecondsSinceEpoch,
+        'msgs': msgs,
       };
 
   factory CapturedNotif.fromJson(Map<String, dynamic> j) => CapturedNotif(
@@ -174,6 +179,7 @@ class CapturedNotif {
         big: (j['big'] ?? '') as String,
         key: (j['key'] ?? '') as String,
         time: DateTime.fromMillisecondsSinceEpoch((j['time'] as num).toInt()),
+        msgs: (j['msgs'] ?? '') as String,
       );
 }
 
@@ -262,7 +268,23 @@ class NotifLog extends ChangeNotifier {
     if (_pulling) return;
     _pulling = true;
     try {
-      final fresh = await NotifBridge.drain();
+      final all = await NotifBridge.drain();
+      if (all.isEmpty) return;
+
+      // Pesan Auto Harvest dari Discord masuk ke riwayat Provider.
+      final discord = all.where((x) => x.pkg == discordPackage).toList()
+        ..sort((a, b) => a.time.compareTo(b.time));
+      for (final n in discord) {
+        await harvestStore.addFromText(
+          uid: n.uid,
+          time: n.time,
+          text: [n.title, n.text, n.big, n.msgs]
+              .where((t) => t.isNotEmpty)
+              .join('\n'),
+        );
+      }
+
+      final fresh = all.where((x) => x.pkg != discordPackage).toList();
       if (fresh.isEmpty) return;
       final known = items.map((x) => x.uid).toSet();
       final added = fresh.where((x) => !known.contains(x.uid)).toList()

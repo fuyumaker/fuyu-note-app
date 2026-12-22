@@ -4,11 +4,13 @@ import 'package:google_fonts/google_fonts.dart';
 import 'finance_data.dart';
 import 'finance_screens.dart';
 import 'frost_background.dart';
+import 'harvest_data.dart';
 import 'history_drawer.dart';
 import 'intro_screen.dart';
 import 'notes_data.dart';
 import 'notes_screen.dart';
 import 'notif_listener.dart';
+import 'provider_screen.dart';
 import 'notification_service.dart';
 import 'schedule_data.dart';
 import 'schedule_screen.dart';
@@ -19,6 +21,7 @@ Future<void> main() async {
   await noteStore.load();
   await financeStore.load();
   await scheduleStore.load();
+  await harvestStore.load();
   await NotificationService.init();
   NotifImporter.start();
   runApp(const RareOwlApp());
@@ -61,7 +64,7 @@ class MenuItem {
 const menus = [
   MenuItem('Catatan', Icons.sticky_note_2_outlined),
   MenuItem('Jadwal', Icons.event_note_outlined),
-  MenuItem('Kalender', Icons.calendar_month_outlined),
+  MenuItem('Provider', Icons.agriculture_outlined),
   MenuItem('Pengaturan', Icons.settings_outlined),
 ];
 
@@ -72,6 +75,12 @@ class HomePage extends StatelessWidget {
     if (name == 'Catatan') {
       Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => const NotesScreen()),
+      );
+      return;
+    }
+    if (name == 'Provider') {
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const ProviderScreen()),
       );
       return;
     }
