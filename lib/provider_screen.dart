@@ -8,6 +8,17 @@ import 'notif_listener.dart';
 import 'schedule_data.dart' show timeText;
 import 'theme.dart';
 
+Color statusColor(HarvestStatus s) {
+  switch (s) {
+    case HarvestStatus.running:
+      return moneyIn;
+    case HarvestStatus.finished:
+      return statusFinished;
+    case HarvestStatus.stopped:
+      return moneyOut;
+  }
+}
+
 class ProviderScreen extends StatefulWidget {
   const ProviderScreen({super.key});
 
@@ -17,6 +28,7 @@ class ProviderScreen extends StatefulWidget {
 
 class _ProviderScreenState extends State<ProviderScreen> {
   bool _enabled = true;
+  bool _prevExpanded = false;
   Timer? _timer;
 
   @override
@@ -50,6 +62,89 @@ class _ProviderScreenState extends State<ProviderScreen> {
     );
   }
 
+  Widget _countChip(String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: moveTint,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(text, style: const TextStyle(fontSize: 12, color: accent)),
+    );
+  }
+
+  Widget _previousSection(List<HarvestEntry> previous) {
+    final oldest = previous.last;
+    final newest = previous.first;
+    return Container(
+      margin: const EdgeInsets.only(top: 4, bottom: 12),
+      decoration: BoxDecoration(
+        color: card,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => setState(() => _prevExpanded = !_prevExpanded),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                child: Row(
+                  children: [
+                    const Icon(Icons.history, size: 22, color: textMuted),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Riwayat sebelumnya',
+                              style: TextStyle(fontSize: 15)),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${previous.length} notifikasi · ${formatStamp(oldest.time)} – ${timeText(newest.time)}',
+                            style: const TextStyle(
+                                fontSize: 12, color: textFaint),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      _prevExpanded ? Icons.expand_less : Icons.expand_more,
+                      color: textMuted,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: _prevExpanded
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                    child: Column(
+                      children: [
+                        const Divider(height: 1, color: Color(0xFF2E3540)),
+                        for (var i = 0; i < previous.length; i++)
+                          _CompactRow(
+                            entry: previous[i],
+                            last: i == previous.length - 1,
+                          ),
+                      ],
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -57,7 +152,8 @@ class _ProviderScreenState extends State<ProviderScreen> {
         child: ListenableBuilder(
           listenable: harvestStore,
           builder: (context, _) {
-            final items = harvestStore.entries;
+            final current = harvestStore.current;
+            final previous = harvestStore.previous;
             final seen = harvestStore.lastSeenAt;
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
@@ -75,13 +171,7 @@ class _ProviderScreenState extends State<ProviderScreen> {
                     ),
                   ],
                 ),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(12, 0, 12, 12),
-                  child: Text(
-                    '20 notifikasi terakhir. Yang lebih lama terhapus otomatis.',
-                    style: TextStyle(fontSize: 12, color: textMuted),
-                  ),
-                ),
+                const SizedBox(height: 8),
                 if (!_enabled)
                   Container(
                     margin: const EdgeInsets.only(bottom: 12),
@@ -108,7 +198,7 @@ class _ProviderScreenState extends State<ProviderScreen> {
                       ],
                     ),
                   ),
-                if (items.isEmpty)
+                if (current.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 40, horizontal: 12),
                     child: Text(
@@ -117,8 +207,22 @@ class _ProviderScreenState extends State<ProviderScreen> {
                       style: TextStyle(color: textMuted, height: 1.5),
                     ),
                   )
-                else
-                  for (final e in items) _HarvestCard(entry: e),
+                else ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 4, 4, 10),
+                    child: Row(
+                      children: [
+                        const Text('Siklus saat ini',
+                            style: TextStyle(fontSize: 16)),
+                        const SizedBox(width: 8),
+                        _countChip(
+                            '${current.length}/${HarvestStore.cycleSize}'),
+                      ],
+                    ),
+                  ),
+                  for (final e in current) _HarvestCard(entry: e),
+                  if (previous.isNotEmpty) _previousSection(previous),
+                ],
                 if (seen != null) ...[
                   const SizedBox(height: 8),
                   Container(
@@ -160,6 +264,68 @@ class _ProviderScreenState extends State<ProviderScreen> {
   }
 }
 
+/// Baris ringkas untuk siklus sebelumnya.
+class _CompactRow extends StatelessWidget {
+  final HarvestEntry entry;
+  final bool last;
+  const _CompactRow({required this.entry, required this.last});
+
+  @override
+  Widget build(BuildContext context) {
+    final e = entry;
+    final color = statusColor(e.status);
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      decoration: BoxDecoration(
+        border: last
+            ? null
+            : const Border(
+                bottom: BorderSide(color: Color(0x14E4F2F6), width: 0.5)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(statusLabel(e.status),
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: color)),
+                    const SizedBox(width: 8),
+                    Text('Harvested ${e.harvested ?? '—'}',
+                        style: const TextStyle(fontSize: 13)),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text('Runtime ${formatRuntime(e.runtimeSec)}',
+                    style: const TextStyle(fontSize: 11, color: textFaint)),
+              ],
+            ),
+          ),
+          Text(
+            formatStamp(e.time),
+            style: const TextStyle(
+                fontFamily: 'monospace', fontSize: 11, color: textMuted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _HarvestCard extends StatelessWidget {
   final HarvestEntry entry;
   const _HarvestCard({required this.entry});
@@ -167,7 +333,7 @@ class _HarvestCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final e = entry;
-    final statusColor = e.running ? moneyIn : moneyOut;
+    final color = statusColor(e.status);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -260,17 +426,17 @@ class _HarvestCard extends StatelessWidget {
                         width: 16,
                         height: 16,
                         decoration: BoxDecoration(
-                          color: statusColor,
+                          color: color,
                           borderRadius: BorderRadius.circular(4),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        e.running ? 'Running' : 'Stopped',
+                        statusLabel(e.status),
                         style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: statusColor),
+                            color: color),
                       ),
                     ],
                   ),

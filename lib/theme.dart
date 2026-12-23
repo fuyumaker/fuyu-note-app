@@ -16,6 +16,8 @@ const moneyInTint = Color(0xFF16282A);
 const moneyOutTint = Color(0xFF2A1F24);
 const moveTint = Color(0xFF172630);
 const accentDark = Color(0xFF46B3D8);
+const statusFinished = Color(0xFFF5CF6A);
+const statusFinishedTint = Color(0xFF2B2616);
 
 class NoteColor {
   final String name;
