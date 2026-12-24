@@ -223,7 +223,11 @@ class HarvestStore extends ChangeNotifier {
       await prefs.setString(_keyLastRaw, lastRaw);
       await prefs.setString(_keyLastResult, lastResult);
       final at = lastSeenAt;
-      if (at != null) await prefs.setInt(_keyLastAt, at.millisecondsSinceEpoch);
+      if (at != null) {
+        await prefs.setInt(_keyLastAt, at.millisecondsSinceEpoch);
+      } else {
+        await prefs.remove(_keyLastAt);
+      }
     } catch (e) {
       debugPrint('Gagal menyimpan riwayat harvest: $e');
     }
@@ -289,6 +293,16 @@ class HarvestStore extends ChangeNotifier {
     }
 
     lastResult = 'Tercatat';
+    notifyListeners();
+    await _save();
+  }
+
+  /// Menghapus semua riwayat (reset).
+  Future<void> clearAll() async {
+    _entries.clear();
+    lastRaw = '';
+    lastResult = '';
+    lastSeenAt = null;
     notifyListeners();
     await _save();
   }

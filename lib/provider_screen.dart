@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'harvest_data.dart';
+import 'notes_screen.dart' show confirmDialog;
 import 'notif_listener.dart';
 import 'schedule_data.dart' show timeText;
 import 'theme.dart';
@@ -48,6 +49,27 @@ class _ProviderScreenState extends State<ProviderScreen> {
     final en = await NotifBridge.isEnabled();
     await notifLog.pull();
     if (mounted) setState(() => _enabled = en);
+  }
+
+  Future<void> _confirmReset() async {
+    final ok = await confirmDialog(
+      context,
+      title: 'Reset history',
+      message: 'Anda yakin ingin menghapus semua history?',
+      okLabel: 'Oke',
+    );
+    if (!ok || !mounted) return;
+    await harvestStore.clearAll();
+    if (!mounted) return;
+    setState(() => _prevExpanded = false);
+    final m = ScaffoldMessenger.of(context);
+    m.clearSnackBars();
+    m.showSnackBar(
+      const SnackBar(
+        content: Text('Semua history dihapus'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   void _copy(String text) {
@@ -168,6 +190,13 @@ class _ProviderScreenState extends State<ProviderScreen> {
                       child: Text('Provider',
                           style: TextStyle(
                               fontSize: 22, fontWeight: FontWeight.w500)),
+                    ),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(foregroundColor: danger),
+                      onPressed:
+                          harvestStore.entries.isEmpty ? null : _confirmReset,
+                      icon: const Icon(Icons.restart_alt, size: 20),
+                      label: const Text('Reset'),
                     ),
                   ],
                 ),
