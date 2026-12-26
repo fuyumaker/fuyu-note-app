@@ -17,6 +17,7 @@ class NotifScreen extends StatefulWidget {
 class _NotifScreenState extends State<NotifScreen>
     with WidgetsBindingObserver {
   bool _enabled = false;
+  NotifStatus? _st;
   Timer? _timer;
 
   @override
@@ -40,9 +41,14 @@ class _NotifScreenState extends State<NotifScreen>
   }
 
   Future<void> _refresh() async {
-    final en = await NotifBridge.isEnabled();
+    final st = await NotifBridge.status();
     await notifLog.pull();
-    if (mounted) setState(() => _enabled = en);
+    if (mounted) {
+      setState(() {
+        _st = st;
+        _enabled = st.enabled;
+      });
+    }
   }
 
   void _copy(String text, String msg) {
@@ -273,6 +279,43 @@ class _NotifScreenState extends State<NotifScreen>
                               style: const TextStyle(
                                   fontSize: 12, color: textMuted),
                             ),
+                            if (_enabled && _st != null) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                _st!.connected && _st!.connectedAt != null
+                                    ? 'Layanan terhubung sejak ${formatTxnDate(_st!.connectedAt!)}'
+                                    : 'Layanan belum terhubung',
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: _st!.connected ? textMuted : moneyOut),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _st!.lastEvent == null
+                                    ? 'Belum pernah menangkap notifikasi'
+                                    : 'Terakhir menangkap notifikasi: ${formatTxnDate(_st!.lastEvent!)}',
+                                style: const TextStyle(
+                                    fontSize: 12, color: textMuted),
+                              ),
+                              const SizedBox(height: 8),
+                              OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: accent,
+                                  side: const BorderSide(color: accent),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10)),
+                                ),
+                                onPressed: () async {
+                                  await NotifBridge.rebind();
+                                  await Future<void>.delayed(
+                                      const Duration(seconds: 2));
+                                  await _refresh();
+                                },
+                                icon: const Icon(Icons.sync, size: 16),
+                                label: const Text('Sambungkan ulang',
+                                    style: TextStyle(fontSize: 13)),
+                              ),
+                            ],
                           ],
                         ),
                       ),

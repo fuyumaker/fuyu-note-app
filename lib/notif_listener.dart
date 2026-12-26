@@ -64,7 +64,10 @@ final RegExp _warningPattern = RegExp(
 );
 
 /// Membuang kalimat peringatan yang tidak dibutuhkan dari teks notifikasi.
-String cleanNotifText(String s) => s.replaceAll(_warningPattern, '').trim();
+String cleanNotifText(String s) => s
+    .replaceAll(RegExp(r'[\u00A0\u202F\u2007]'), ' ')
+    .replaceAll(_warningPattern, '')
+    .trim();
 
 /// Membaca notifikasi SeaBank. Hanya format yang sudah dikenal yang dibaca;
 /// selain itu hasilnya null (tidak menebak).
@@ -183,6 +186,19 @@ class CapturedNotif {
       );
 }
 
+class NotifStatus {
+  final bool enabled;
+  final bool connected;
+  final DateTime? connectedAt;
+  final DateTime? lastEvent;
+  const NotifStatus({
+    required this.enabled,
+    required this.connected,
+    required this.connectedAt,
+    required this.lastEvent,
+  });
+}
+
 /// Jembatan ke kode Android (layanan pembaca notifikasi).
 class NotifBridge {
   NotifBridge._();
@@ -193,6 +209,42 @@ class NotifBridge {
       return (await _ch.invokeMethod<bool>('isEnabled')) ?? false;
     } catch (_) {
       return false;
+    }
+  }
+
+  static DateTime? _ms(Object? v) {
+    final n = (v is num) ? v.toInt() : 0;
+    return n <= 0 ? null : DateTime.fromMillisecondsSinceEpoch(n);
+  }
+
+  static Future<NotifStatus> status() async {
+    try {
+      final m = await _ch.invokeMapMethod<String, dynamic>('status');
+      if (m == null) {
+        return const NotifStatus(
+            enabled: false, connected: false, connectedAt: null, lastEvent: null);
+      }
+      return NotifStatus(
+        enabled: m['enabled'] == true,
+        connected: m['connected'] == true,
+        connectedAt: _ms(m['connectedAt']),
+        lastEvent: _ms(m['lastEvent']),
+      );
+    } catch (_) {
+      return NotifStatus(
+          enabled: await isEnabled(),
+          connected: false,
+          connectedAt: null,
+          lastEvent: null);
+    }
+  }
+
+  /// Meminta Android menyambungkan ulang layanan pembaca notifikasi.
+  static Future<void> rebind() async {
+    try {
+      await _ch.invokeMethod<bool>('rebind');
+    } catch (e) {
+      debugPrint('rebind gagal: $e');
     }
   }
 
@@ -275,13 +327,17 @@ class NotifLog extends ChangeNotifier {
       final discord = all.where((x) => x.pkg == discordPackage).toList()
         ..sort((a, b) => a.time.compareTo(b.time));
       for (final n in discord) {
-        await harvestStore.addFromText(
-          uid: n.uid,
-          time: n.time,
-          text: [n.title, n.text, n.big, n.msgs]
-              .where((t) => t.isNotEmpty)
-              .join('\n'),
-        );
+        try {
+          await harvestStore.addFromText(
+            uid: n.uid,
+            time: n.time,
+            text: [n.title, n.text, n.big, n.msgs]
+                .where((t) => t.isNotEmpty)
+                .join('\n'),
+          );
+        } catch (e) {
+          debugPrint('Gagal mencatat harvest: $e');
+        }
       }
 
       final fresh = all.where((x) => x.pkg != discordPackage).toList();
@@ -296,7 +352,11 @@ class NotifLog extends ChangeNotifier {
       await _save();
       // dari yang terlama ke terbaru
       for (final n in added.reversed) {
-        await _importAsTransaction(n);
+        try {
+          await _importAsTransaction(n);
+        } catch (e) {
+          debugPrint('Gagal mencatat transaksi: $e');
+        }
       }
     } finally {
       _pulling = false;
@@ -345,15 +405,24 @@ class NotifImporter with WidgetsBindingObserver {
   static final NotifImporter _instance = NotifImporter._();
   static Timer? _timer;
 
+  static Future<void> _reconnect() async {
+    final st = await NotifBridge.status();
+    if (st.enabled) await NotifBridge.rebind();
+  }
+
   static void start() {
     WidgetsBinding.instance.addObserver(_instance);
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 10), (_) => notifLog.pull());
+    _reconnect();
     notifLog.load().then((_) => notifLog.pull());
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) notifLog.pull();
+    if (state == AppLifecycleState.resumed) {
+      _reconnect();
+      notifLog.pull();
+    }
   }
 }

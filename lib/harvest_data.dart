@@ -62,7 +62,8 @@ bool _isMine(String text) => text.toLowerCase().contains('fuyu');
 
 /// Membaca pesan Auto Harvest milik FUYU.
 /// RUNNING = Running, FINISHED = Finished, selain itu = Stopped.
-HarvestParsed? parseHarvest(String text) {
+HarvestParsed? parseHarvest(String input) {
+  final text = input.replaceAll(RegExp(r'[\u00A0\u202F\u2007]'), ' ');
   if (!_isHarvest(text) || !_isMine(text)) return null;
 
   final word = _statusPattern.firstMatch(text)?.group(1)?.toUpperCase();
