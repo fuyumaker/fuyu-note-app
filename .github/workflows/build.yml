@@ -123,6 +123,7 @@ jobs:
           listener = '''package __PKG__
 
           import android.app.Notification
+          import android.content.ComponentName
           import android.content.Context
           import android.service.notification.NotificationListenerService
           import android.service.notification.StatusBarNotification
@@ -130,6 +131,32 @@ jobs:
           import org.json.JSONObject
 
           class FuyuNotificationListener : NotificationListenerService() {
+
+              override fun onListenerConnected() {
+                  super.onListenerConnected()
+                  markConnected(true)
+              }
+
+              override fun onListenerDisconnected() {
+                  super.onListenerDisconnected()
+                  markConnected(false)
+                  try {
+                      NotificationListenerService.requestRebind(
+                          ComponentName(this, FuyuNotificationListener::class.java)
+                      )
+                  } catch (e: Exception) {
+                  }
+              }
+
+              private fun markConnected(connected: Boolean) {
+                  try {
+                      getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                          .putBoolean(KEY_CONNECTED, connected)
+                          .putLong(KEY_CONNECTED_AT, System.currentTimeMillis())
+                          .apply()
+                  } catch (e: Exception) {
+                  }
+              }
 
               override fun onNotificationPosted(sbn: StatusBarNotification?) {
                   try {
@@ -201,7 +228,7 @@ jobs:
                           val trimmed = JSONArray()
                           val start = if (arr.length() > 200) arr.length() - 200 else 0
                           for (j in start until arr.length()) trimmed.put(arr.get(j))
-                          prefs.edit().putString(KEY_QUEUE, trimmed.toString()).apply()
+                          prefs.edit().putString(KEY_QUEUE, trimmed.toString()).putLong(KEY_LAST_EVENT, System.currentTimeMillis()).apply()
                       }
                   } catch (e: Exception) {
                       // abaikan: jangan sampai layanan berhenti
@@ -211,6 +238,9 @@ jobs:
               companion object {
                   const val PREFS = "fuyu_listener"
                   const val KEY_QUEUE = "queue"
+                  const val KEY_CONNECTED = "connected"
+                  const val KEY_CONNECTED_AT = "connected_at"
+                  const val KEY_LAST_EVENT = "last_event"
                   val LOCK = Any()
                   const val DISCORD = "com.discord"
                   val ALLOWED_PACKAGES = setOf("id.co.bankbkemobile.digitalbank", DISCORD)
@@ -224,6 +254,7 @@ jobs:
           import android.content.Intent
           import android.net.Uri
           import android.provider.Settings
+          import android.service.notification.NotificationListenerService
           import io.flutter.embedding.android.FlutterActivity
           import io.flutter.embedding.engine.FlutterEngine
           import io.flutter.plugin.common.MethodChannel
@@ -249,6 +280,8 @@ jobs:
                                   result.success(true)
                               }
                               "drain" -> result.success(drainQueue())
+                              "status" -> result.success(statusMap())
+                              "rebind" -> result.success(rebindListener())
                               else -> result.notImplemented()
                           }
                       }
@@ -262,6 +295,27 @@ jobs:
                       if (cn != null && cn.packageName == packageName) return true
                   }
                   return false
+              }
+
+              private fun statusMap(): Map<String, Any> {
+                  val prefs = getSharedPreferences(FuyuNotificationListener.PREFS, MODE_PRIVATE)
+                  return mapOf(
+                      "enabled" to isListenerEnabled(),
+                      "connected" to prefs.getBoolean(FuyuNotificationListener.KEY_CONNECTED, false),
+                      "connectedAt" to prefs.getLong(FuyuNotificationListener.KEY_CONNECTED_AT, 0L),
+                      "lastEvent" to prefs.getLong(FuyuNotificationListener.KEY_LAST_EVENT, 0L)
+                  )
+              }
+
+              private fun rebindListener(): Boolean {
+                  return try {
+                      NotificationListenerService.requestRebind(
+                          ComponentName(this, FuyuNotificationListener::class.java)
+                      )
+                      true
+                  } catch (e: Exception) {
+                      false
+                  }
               }
 
               private fun drainQueue(): String {
